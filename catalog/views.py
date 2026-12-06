@@ -51,11 +51,22 @@ def analytics(request):
     group_by = request.GET.get("group", "subject")
     if group_by not in dict(dimensions):
         return HttpResponseBadRequest("Неизвестная группировка.")
+    items = items.prefetch_related("stories")
+    stories = defaultdict(list)
+    ungrouped = []
     groups = defaultdict(list)
     for item in items:
         groups[str(getattr(item, group_by))].append(item)
+        assigned = list(item.stories.all())
+        if not assigned:
+            ungrouped.append(item)
+        for story in assigned:
+            stories[story].append(item)
     ranked = sorted(groups.items(), key=lambda pair: (-len(pair[1]), pair[0].casefold()))
     return render(request, "catalog/analytics.html", {
         "start": start, "end": end, "section": section, "sections": Publication.Section.choices,
+        "stories": list(stories.items()), "ungrouped": ungrouped,
+        "source_count": len({item.source_id for item in items}),
         "group": group_by, "dimensions": dimensions, "groups": ranked, "total": len(items),
     })
+

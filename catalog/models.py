@@ -62,3 +62,18 @@ class FeedCheck(models.Model):
 
     class Meta:
         ordering = ["-checked_at", "-pk"]
+
+class Story(models.Model):
+    speaker = models.CharField("Артист", max_length=180)
+    statement = models.TextField("Конкретное высказывание")
+    original_url = models.URLField("Первоисточник", blank=True, max_length=2000,
+                                   help_text="Оставьте пустым, если первоисточник неизвестен.")
+    publications = models.ManyToManyField(Publication, related_name="stories",
+                                          verbose_name="Публикации", limit_choices_to={"draft": False, "skipped": False})
+
+    def __str__(self):
+        return f"{self.speaker} — {self.statement[:90]}"
+
+    class Meta:
+        verbose_name = "сюжет"
+        verbose_name_plural = "Сюжеты"

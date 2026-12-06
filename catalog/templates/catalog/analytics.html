@@ -17,6 +17,12 @@ summary b{float:right}summary:hover{color:#165f50}
 {% for value, label in sections %}<option value="{{ value }}" {% if section == value %}selected{% endif %}>{{ label }}</option>{% endfor %}</select></label>
 <label>Группировать по <select name="group">{% for value, label in dimensions %}<option value="{{ value }}" {% if group == value %}selected{% endif %}>{{ label }}</option>{% endfor %}</select></label>
 <button>Показать</button></form>
+<h2>Высказывания и перепечатки</h2>
+<p>Подтверждённых высказываний: <strong>{{ stories|length }}</strong> · Публикаций: <strong>{{ total }}</strong> · Изданий: <strong>{{ source_count }}</strong></p>
+{% for story, articles in stories %}<details><summary>{{ story.speaker }} — {{ story.statement }} <b>{{ articles|length }}</b></summary>
+{% if story.original_url %}<p><a href="{{ story.original_url }}">Первоисточник</a></p>{% else %}<p>Первоисточник пока не установлен.</p>{% endif %}
+<ul>{% for article in articles %}<li>{{ article.source }} · <a href="{{ article.url }}">{{ article.title }}</a></li>{% endfor %}</ul></details>{% endfor %}
+<details><summary>Публикации без сюжета <b>{{ ungrouped|length }}</b></summary><ul>{% for article in ungrouped %}<li>{{ article.source }} · <a href="{{ article.url }}">{{ article.title }}</a></li>{% endfor %}</ul></details>
 <h2>Проверенные публикации · {{ total }}</h2>
 {% for name, items in groups %}<details><summary>{{ name }} <b>{{ items|length }}</b></summary>
 {% for item in items %}<article><small>{{ item.day|date:"d.m.Y" }} · {{ item.source }} · {{ item.get_section_display }}</small>
@@ -24,3 +30,4 @@ summary b{float:right}summary:hover{color:#165f50}
 {% if item.is_quote %}<blockquote>«{{ item.excerpt }}»</blockquote>{% else %}<p>Пересказ · {{ item.excerpt }}</p>{% endif %}</article>{% endfor %}
 </details>{% empty %}<p>За этот период в выбранных рубриках нет проверенных материалов.</p>{% endfor %}
 </main></body></html>
+

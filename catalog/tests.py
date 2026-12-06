@@ -57,3 +57,34 @@ class AnalyticsTest(TestCase):
         self.assertEqual([(k, len(v)) for k, v in response.context["groups"]], [("Издание", 2)])
         self.assertContains(response, "https://example.org/1")
         self.assertNotContains(response, "https://example.org/4")
+
+class StoryTest(TestCase):
+    def test_group_reprints_and_distinguish_second_statement(self):
+        from .models import Story
+        editor = get_user_model().objects.create_superuser("story-editor")
+        self.client.force_login(editor)
+        articles = [
+            Publication.objects.create(source=Source.objects.create(name=f"Издание {i}"),
+                                       title=f"Материал {i}", url=f"https://example.org/{i}",
+                                       day=date(2026, 12, 5), section="artist",
+                                       subject="Артист", topic="Релиз", excerpt="Пересказ")
+            for i in range(3)
+        ]
+        ids = [p.pk for p in articles]
+        selected = self.client.post(reverse("admin:catalog_publication_changelist"), {
+            "action": "group_story", "_selected_action": ids,
+        })
+        form = self.client.get(selected.url).context["adminform"].form
+        self.assertEqual(set(map(int, form.initial["publications"])), set(ids))
+        add = self.client.post(reverse("admin:catalog_story_add"), {
+            "speaker": "Артист", "statement": "О записи альбома", "original_url": articles[0].url,
+            "publications": ids, "_save": "1",
+        })
+        self.assertEqual(add.status_code, 302)
+        params = {"start": "2026-12-05", "end": "2026-12-05"}
+        data = self.client.get(reverse("analytics"), params).context
+        self.assertEqual((len(data["stories"]), data["total"], data["source_count"]), (1, 3, 3))
+        other = Story.objects.create(speaker="Артист", statement="О записи второго трека")
+        other.publications.add(articles[0])
+        data = self.client.get(reverse("analytics"), params).context
+        self.assertEqual((len(data["stories"]), data["total"], data["source_count"]), (2, 3, 3))
