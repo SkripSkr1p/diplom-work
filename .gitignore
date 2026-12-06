@@ -1,0 +1,5 @@
+.local-key
+*.sqlite3
+__pycache__/
+.venv/
+.rss-worker.lock

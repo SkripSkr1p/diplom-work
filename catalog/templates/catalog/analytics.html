@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Аналитика публикаций</title>
+{% include 'catalog/styles.html' %}
+<style>
+select{font:inherit;padding:8px;border:1px solid #85998f;border-radius:4px;background:white}
+form{justify-content:flex-start;align-items:end}label{display:grid;gap:4px}
+details{border-bottom:1px solid #bac9bf}summary{cursor:pointer;padding:12px 0}
+summary b{float:right}summary:hover{color:#165f50}
+</style></head>
+<body><header><nav><strong>Музыкальный мониторинг</strong><a href="{% url 'digest' %}">Ежедневный обзор</a></nav></header>
+<main><h1>Аналитика публикаций</h1>
+<form method="get">
+<label>С <input type="date" name="start" value="{{ start|date:'Y-m-d' }}" required></label>
+<label>По <input type="date" name="end" value="{{ end|date:'Y-m-d' }}" required></label>
+<label>Рубрика <select name="section"><option value="">Обе рубрики</option>
+{% for value, label in sections %}<option value="{{ value }}" {% if section == value %}selected{% endif %}>{{ label }}</option>{% endfor %}</select></label>
+<label>Группировать по <select name="group">{% for value, label in dimensions %}<option value="{{ value }}" {% if group == value %}selected{% endif %}>{{ label }}</option>{% endfor %}</select></label>
+<button>Показать</button></form>
+<h2>Проверенные публикации · {{ total }}</h2>
+{% for name, items in groups %}<details><summary>{{ name }} <b>{{ items|length }}</b></summary>
+{% for item in items %}<article><small>{{ item.day|date:"d.m.Y" }} · {{ item.source }} · {{ item.get_section_display }}</small>
+<h3><a href="{{ item.url }}">{{ item.title }}</a></h3><p>{{ item.subject }} · {{ item.topic }}</p>
+{% if item.is_quote %}<blockquote>«{{ item.excerpt }}»</blockquote>{% else %}<p>Пересказ · {{ item.excerpt }}</p>{% endif %}</article>{% endfor %}
+</details>{% empty %}<p>За этот период в выбранных рубриках нет проверенных материалов.</p>{% endfor %}
+</main></body></html>

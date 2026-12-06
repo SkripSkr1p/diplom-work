@@ -1,0 +1,16 @@
+from django.core.management import call_command
+from django.core.management.base import BaseCommand, CommandError
+
+
+class Command(BaseCommand):
+    help = "Проверить все подключённые RSS-ленты"
+
+    def handle(self, *args, **options):
+        failures = []
+        for command in ("import_intermedia", "import_rbc"):
+            try:
+                call_command(command, stdout=self.stdout)
+            except Exception as error:
+                failures.append(f"{command}: {error}")
+        if failures:
+            raise CommandError("\n".join(failures))
