@@ -3,11 +3,22 @@
 <title>Обзор публикаций</title>
 {% include 'catalog/styles.html' %}
 <header><nav><strong>Музыкальный мониторинг</strong><a href="{% url 'analytics' %}">Аналитика</a><a href="{% url 'admin:index' %}">Редактор публикаций</a></nav></header>
-<main><div class="heading"><h1>Обзор публикаций</h1><form><label>Дата <input required type="date" name="day" value="{{ day|date:'Y-m-d' }}"></label><button>Показать</button></form></div>
+<main><div class="heading"><h1>{% if period == 'month' %}Месячный отчёт{% else %}Дневной отчёт{% endif %}</h1></div>
+<nav aria-label="Период отчёта" style="display:flex;gap:16px;flex-wrap:wrap;margin:16px 0">
+<a href="?period=day&amp;day={{ day|date:'Y-m-d' }}" {% if period == 'day' %}aria-current="page" style="font-weight:bold"{% endif %}>Дневной отчёт</a>
+<a href="?period=month&amp;month={{ day|date:'Y-m' }}" {% if period == 'month' %}aria-current="page" style="font-weight:bold"{% endif %}>Месячный отчёт</a>
+</nav>
+<form method="get"><input type="hidden" name="period" value="{{ period }}">
+{% if period == 'month' %}<label>Месяц <input required type="month" name="month" value="{{ start|date:'Y-m' }}"></label>
+{% else %}<label>Дата <input required type="date" name="day" value="{{ day|date:'Y-m-d' }}"></label>{% endif %}<button>Показать</button></form>
+<section><h2>{% if period == 'month' %}{{ start|date:'F Y' }}{% else %}{{ day|date:'d.m.Y' }}{% endif %}</h2>
+<p>Период: {{ start|date:'d.m.Y' }} — {{ end|date:'d.m.Y' }}</p>
+<div style="display:flex;gap:24px;flex-wrap:wrap"><p>Публикаций: <strong>{{ total }}</strong></p><p>Источников: <strong>{{ source_count }}</strong></p><p>Артистов и организаций: <strong>{{ subject_count }}</strong></p></div>
+<p><a href="{% url 'analytics' %}?start={{ start|date:'Y-m-d' }}&amp;end={{ end|date:'Y-m-d' }}">Аналитика за этот период</a></p></section>
 {% for label, items in sections %}<section><h2>{{ label }} · {{ items|length }}</h2>
 {% for item in items %}<article><small>{{ item.source }} · {{ item.day|date:"d.m.Y" }}</small><h3>{{ item.title }}</h3><strong>{{ item.subject }}</strong> · {{ item.topic }}
 {% if item.is_quote %}<blockquote>«{{ item.excerpt }}»</blockquote>{% else %}<p>Пересказ · {{ item.excerpt }}</p>{% endif %}<a href="{{ item.url }}">Открыть публикацию</a></article>
-{% empty %}<p>За выбранный день материалов в каталоге нет.</p>{% endfor %}</section>{% endfor %}<section><h2>Проверка источников</h2>{% for name, run in latest %}<p><strong>{{ name }}</strong> · {% if run %}{{ run.checked_at|date:"d.m.Y H:i" }} МСК · {% if run.error %}ошибка: {{ run.error }}{% else %}успешно · новых {{ run.added }}{% endif %}{% else %}пока нет проверок{% endif %}</p>{% endfor %}
-<details><summary>Журнал за {{ day|date:"d.m.Y" }}</summary>{% for run in checks %}<p>{{ run.checked_at|date:"H:i" }} · {{ run.source }} · {% if run.error %}Ошибка: {{ run.error }}{% else %}Новых {{ run.added }}, уже в каталоге {{ run.existing }}, пропущено {{ run.skipped }}{% endif %}</p>{% empty %}<p>За эту дату в журнале нет проверок.</p>{% endfor %}</details></section></main></html>
+{% empty %}<p>За выбранный период опубликованных материалов нет.</p>{% endfor %}</section>{% endfor %}<section><h2>Проверка источников</h2>{% for name, run in latest %}<p><strong>{{ name }}</strong> · {% if run %}{{ run.checked_at|date:"d.m.Y H:i" }} МСК · {% if run.error %}ошибка: {{ run.error }}{% else %}успешно · новых {{ run.added }}{% endif %}{% else %}пока нет проверок{% endif %}</p>{% endfor %}
+<details><summary>Журнал за {{ start|date:"d.m.Y" }}{% if period == "month" %} — {{ end|date:"d.m.Y" }}{% endif %}</summary>{% for run in checks %}<p>{{ run.checked_at|date:"d.m.Y H:i" }} · {{ run.source }} · {% if run.error %}Ошибка: {{ run.error }}{% else %}Новых {{ run.added }}, уже в каталоге {{ run.existing }}, пропущено {{ run.skipped }}{% endif %}</p>{% empty %}<p>За этот период в журнале нет проверок.</p>{% endfor %}</details></section></main></html>
 
 
