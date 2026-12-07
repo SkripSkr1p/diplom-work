@@ -35,7 +35,7 @@ class RBCFilterTest(TestCase):
         from catalog.management.commands.import_rbc import Command
 
         command = Command()
-        article = fromstring('<item xmlns:r="https://www.rbc.ru"><r:full-text>Доля лейблов выросла</r:full-text></item>')
+        article = fromstring('<item xmlns:r="https://www.rbc.ru"><r:full-text>Zvonko Group объявила о релизе</r:full-text></item>')
         self.assertTrue(command.accepts(article))
         self.assertFalse(command.accepts(fromstring("<item><title>Союз участников рынка</title></item>")))
 
@@ -88,3 +88,35 @@ class StoryTest(TestCase):
         other.publications.add(articles[0])
         data = self.client.get(reverse("analytics"), params).context
         self.assertEqual((len(data["stories"]), data["total"], data["source_count"]), (2, 3, 3))
+
+
+class MonthlyDigestTest(TestCase):
+    def setUp(self):
+        self.client.force_login(get_user_model().objects.create_user("monthly-reader"))
+        source = Source.objects.create(name="Тестовый источник")
+        for i, (day, draft, skipped) in enumerate([
+            ("2026-02-01", False, False),
+            ("2026-02-28", False, False),
+            ("2026-01-31", False, False),
+            ("2026-03-01", False, False),
+            ("2026-02-15", True, False),
+            ("2026-02-16", True, True),
+        ]):
+            Publication.objects.create(title=f"Monthly entry {i}", url=f"https://example.org/month/{i}",
+                                       day=day, section="market", draft=draft, skipped=skipped,
+                                       source=source, subject="Zvonko Group")
+
+    def test_calendar_month_includes_only_published_entries(self):
+        response = self.client.get(reverse("digest"), {"period": "month", "month": "2026-02"})
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.context["total"], 2)
+        self.assertEqual(response.context["start"], date(2026, 2, 1))
+        self.assertEqual(response.context["end"], date(2026, 2, 28))
+        self.assertContains(response, "Monthly entry 0")
+        self.assertContains(response, "Monthly entry 1")
+        for i in range(2, 6):
+            self.assertNotContains(response, f"Monthly entry {i}")
+
+    def test_invalid_month(self):
+        response = self.client.get(reverse("digest"), {"period": "month", "month": "2026-13"})
+        self.assertEqual(response.status_code, 400)
