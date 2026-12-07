@@ -1,9 +1,11 @@
+import re
 from email.utils import parsedate_to_datetime
 from html import unescape
 from urllib.error import URLError
 from urllib.request import urlopen
 from xml.etree import ElementTree
 
+from django.conf import settings
 from django.core.exceptions import ValidationError
 from django.core.management.base import BaseCommand, CommandError
 from django.core.validators import URLValidator
@@ -22,7 +24,11 @@ class RSSCommand(BaseCommand):
     section = ""
 
     def accepts(self, item):
-        return True
+        fields = ("title", "description", "{https://www.rbc.ru}full-text", "{https://www.rbc.ru}tag", "{http://purl.org/rss/1.0/modules/content/}encoded")
+        text = " ".join(unescape(strip_tags(" ".join(node.itertext()))) for field in fields for node in item.findall(field))
+        names = ("Zvonko Group", "Звонко Груп", "Звонко Групп", "Zvonko Digital", "Первое музыкальное издательство", "Первого музыкального издательства", "Первому музыкальному издательству", "Первым музыкальным издательством", "Первом музыкальном издательстве")
+        names += tuple(getattr(settings, "MONITORED_ARTISTS", ()))
+        return any(re.search(r"(?<!\w)" + re.escape(name) + r"(?!\w)", text, re.I) for name in names if name.strip())
 
     def handle(self, *args, **options):
         try:
