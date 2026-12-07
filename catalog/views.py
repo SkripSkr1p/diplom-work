@@ -1,3 +1,4 @@
+from calendar import monthrange
 from collections import defaultdict
 from datetime import date, timedelta
 
@@ -11,18 +12,36 @@ from .models import FeedCheck, Publication
 
 @login_required(login_url="/admin/login/")
 def digest(request):
+    period = request.GET.get("period", "day")
+    if period not in ("day", "month"):
+        return HttpResponseBadRequest("Неизвестный период отчёта.")
+    published = Publication.objects.filter(draft=False, skipped=False)
+    latest_day = published.order_by("-day").values_list("day", flat=True).first() or timezone.localdate()
     raw = request.GET.get("day")
     try:
-        day = date.fromisoformat(raw) if raw else (Publication.objects.filter(draft=False, skipped=False).order_by('-day').values_list('day', flat=True).first() or timezone.localdate())
+        day = date.fromisoformat(raw) if raw else latest_day
+        if period == "month":
+            month = request.GET.get("month")
+            if month:
+                if len(month) != 7:
+                    raise ValueError
+                day = date.fromisoformat(month + "-01")
+            start = day.replace(day=1)
+            end = day.replace(day=monthrange(day.year, day.month)[1])
+        else:
+            start = end = day
     except ValueError:
-        return HttpResponseBadRequest("Введите дату в формате ГГГГ-ММ-ДД.")
-    items = Publication.objects.select_related("source").filter(day=day, draft=False, skipped=False)
+        return HttpResponseBadRequest("Введите дату в формате ГГГГ-ММ-ДД или месяц в формате ГГГГ-ММ.")
+    items = list(published.select_related("source").filter(day__range=(start, end)))
     sections = [(label, [p for p in items if p.section == key])
                 for key, label in Publication.Section.choices]
-    checks = FeedCheck.objects.filter(checked_at__date=day)
+    checks = FeedCheck.objects.filter(checked_at__date__range=(start, end))
     latest = [(name, FeedCheck.objects.filter(source=name).first()) for name in ("InterMedia", "РБК")]
     return render(request, "catalog/digest.html", {
-        "day": day, "sections": sections, "checks": checks, "latest": latest,
+        "day": day, "period": period, "start": start, "end": end,
+        "sections": sections, "checks": checks, "latest": latest,
+        "total": len(items), "source_count": len({p.source_id for p in items}),
+        "subject_count": len({p.subject.strip().casefold() for p in items if p.subject.strip()}),
     })
 
 
