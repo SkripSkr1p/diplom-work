@@ -13,10 +13,10 @@ from .models import FeedCheck, Publication
 def digest(request):
     raw = request.GET.get("day")
     try:
-        day = date.fromisoformat(raw) if raw else timezone.localdate() - timedelta(days=1)
+        day = date.fromisoformat(raw) if raw else (Publication.objects.filter(draft=False, skipped=False).order_by('-day').values_list('day', flat=True).first() or timezone.localdate())
     except ValueError:
         return HttpResponseBadRequest("Введите дату в формате ГГГГ-ММ-ДД.")
-    items = Publication.objects.select_related("source").filter(day=day, draft=False)
+    items = Publication.objects.select_related("source").filter(day=day, draft=False, skipped=False)
     sections = [(label, [p for p in items if p.section == key])
                 for key, label in Publication.Section.choices]
     checks = FeedCheck.objects.filter(checked_at__date=day)
